@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Style Transfer Demo</title>
+<style>
+  body{margin:0;font-family:system-ui,Arial,Helvetica,sans-serif;background:#f0f2f5;display:flex;flex-direction:column;align-items:center;min-height:100vh;color:#333}
+  h1{margin-top:1rem;font-size:2rem;color:#2c3e50;text-align:center}
+  #app{background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.08);padding:2rem;max-width:720px;width:100%;margin:2rem;display:flex;flex-direction:column;gap:1.5rem;animation:fadeIn .6s ease-out}
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+  .controls{display:flex;flex-wrap:wrap;gap:1rem;align-items:center}
+  .controls label{font-weight:500;margin-right:.5rem}
+  .controls input[type=file]{padding:0.4rem}
+  .style-selector{display:flex;gap:.5rem}
+  .style-selector img{width:48px;height:48px;object-fit:cover;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:transform .2s, border .2s}
+  .style-selector img.selected{border-color:#3498db;transform:scale(1.08)}
+  #canvas{width:100%;max-height:480px;border-radius:8px;background:#eee}
+  button{align-self:flex-start;background:#3498db;color:#fff;border:none;border-radius:6px;padding:.6rem 1.2rem;font-size:1rem;cursor:pointer;transition:background .2s}
+  button:disabled{background:#95a5a6;cursor:not-allowed}
+  button:hover:not(:disabled){background:#2980b9}
+  footer{margin-top:auto;padding:1rem;font-size:.85rem;color:#777}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ml5/0.12.2/ml5.min.js"></script>
+</head>
+<body>
+<h1>AI Style Transfer Demo</h1>
+<div id="app">
+  <div class="controls">
+    <label for="upload">Choose Image:</label>
+    <input type="file" id="upload" accept="image/*">
+  </div>
+  <div class="controls">
+    <span>Select Style:</span>
+    <div class="style-selector" id="styles">
+      <img src="https://i.imgur.com/8bZKZcN.jpg" data-style="wave" alt="Wave">
+      <img src="https://i.imgur.com/qfZDS0A.jpg" data-style="udnie" alt="Udnie">
+      <img src="https://i.imgur.com/2T8OdGk.jpg" data-style="rain_princess" alt="Rain Princess">
+    </div>
+  </div>
+  <canvas id="canvas"></canvas>
+  <button id="transferBtn" disabled>Apply Style Transfer</button>
+</div>
+<footer>Powered by <a href="https://ml5js.org/" target="_blank">ml5.js</a> – client‑side only.</footer>
+<script>
+let canvas,ctx;let inputImg=null;let styleNet=null;let selectedStyle=null;const transferBtn=document.getElementById('transferBtn'),uploadInput=document.getElementById('upload'),styleContainer=document.getElementById('styles');
+function setupCanvas(){canvas=document.getElementById('canvas');ctx=canvas.getContext('2d');canvas.width=640;canvas.height=480;}
+setupCanvas();
+uploadInput.addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const img=new Image();img.onload=()=>{inputImg=img;drawImage();checkReady();};img.src=URL.createObjectURL(file);});
+styleContainer.querySelectorAll('img').forEach(img=>{img.addEventListener('click',()=>{styleContainer.querySelectorAll('img').forEach(i=>i.classList.remove('selected'));img.classList.add('selected');selectedStyle=img.dataset.style;checkReady();});});
+function drawImage(){if(!inputImg)return;const aspect=inputImg.width/inputImg.height;let w=canvas.width,h=canvas.height;if(w/h>aspect)w=h*aspect;else h=w/aspect;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(inputImg,(canvas.width-w)/2,(canvas.height-h)/2,w,h);}
+async function loadStyleModel(style){if(styleNet&&styleNet.modelName===style)return;transferBtn.disabled=true;transferBtn.textContent='Loading model...';styleNet=await ml5.styleTransfer('https://cdn.jsdelivr.net/gh/ml5js/ml5-data-and-models@main/models/styleTransfer/'+style,()=>{transferBtn.disabled=false;transferBtn.textContent='Apply Style Transfer';});styleNet.modelName=style;}
+function checkReady(){if(inputImg&&selectedStyle){loadStyleModel(selectedStyle);}}
+transferBtn.addEventListener('click',async()=>{if(!inputImg||!selectedStyle)return;transferBtn.disabled=true;transferBtn.textContent='Processing...';const imgData=ctx.getImageData(0,0,canvas.width,canvas.height);const tempCanvas=document.createElement('canvas');tempCanvas.width=canvas.width;tempCanvas.height=canvas.height;tempCanvas.getContext('2d').putImageData(imgData,0,0);const result=await styleNet.transfer(tempCanvas);ctx.drawImage(result,0,0,canvas.width,canvas.height);transferBtn.disabled=false;transferBtn.textContent='Apply Style Transfer';});
+</script>
+</body>
+</html>
